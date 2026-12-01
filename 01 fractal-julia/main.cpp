@@ -11,9 +11,7 @@
 #include "fractal-serial.h" //Entre comillas si el módulo está dentro del Proyecto
 #include "fractal-simd.h" 
 #include "fractal-openmp.h" 
-
-
-
+#include "fractal-openmp-simd.h"
 
 
 // Ejes en coordenadas x,y
@@ -35,7 +33,9 @@ enum class runtime_type {
     SERIAL_2,    
     SIMD,
     OPENMP,
-    OpenMPFor
+    OpenMPFor,
+    RegParalelaVect,
+    ForParalelaVect
 };
 
 int thread_count=0;
@@ -65,7 +65,7 @@ int main()
     text.setPosition({10, 10});
     text.setStyle(sf::Text::Bold);
 
-    std::string options = "[1] Serial_1 [2] Serial_2 [3] SIMD [4] OPENMP [5] OPENMPFOR| Up/Down: Iterations";
+    std::string options = "[1] Serial_1 [2] Serial_2 [3] SIMD [4] OPENMP [5] OPENMPFOR [6] RegParalelaVect [7] ForParalelaVect| Up/Down: Iterations";
     sf::Text text_options(font, options, 24);
     text_options.setFillColor(sf::Color::Blue);
     text_options.setPosition({10, window.getView().getSize().y - 40});
@@ -115,6 +115,12 @@ int main()
                 case sf::Keyboard::Scan::Num5:
                     r_type=runtime_type::OpenMPFor;
                     break;
+                case sf::Keyboard::Scan::Num6:
+                    r_type=runtime_type::RegParalelaVect;
+                    break;
+                case sf::Keyboard::Scan::Num7:
+                    r_type=runtime_type::ForParalelaVect;
+                    break;
 
                 
             }
@@ -149,6 +155,16 @@ int main()
         else if(r_type==runtime_type::OpenMPFor){
             mode=fmt::format("Julia OpenMPFOR({} threads)",thread_count);
             julia_openmp_for(x_min, y_min, x_max, y_max, WIDTH, HEIGHT, buffer);
+
+        }
+        else if(r_type==runtime_type::RegParalelaVect){
+            mode=fmt::format("Julia RegParalelaVect({} threads)",thread_count);
+            julia_openmp_reg_paralela(x_min, y_min, x_max, y_max, WIDTH, HEIGHT, buffer);
+
+        }
+        else if(r_type==runtime_type::ForParalelaVect){
+            mode=fmt::format("Julia ForParalelaVect({} threads)",thread_count);
+            julia_openmp_for_paralela(x_min, y_min, x_max, y_max, WIDTH, HEIGHT, buffer);
 
         }
 
