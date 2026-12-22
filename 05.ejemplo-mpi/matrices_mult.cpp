@@ -2,7 +2,7 @@
 #include <mpi.h>
 #include <vector>
 
-#define MATRIX_DIM 20
+#define MATRIX_DIM 25
 
 /*
     x= Ab, donde A es una matriz de 25*25 y b es un vector de 25 elementos.
@@ -84,6 +84,13 @@ int main(int argc, char **argv)
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
 
+
+    // Cantidad de filas que recibirán los procesos
+    int rows_per_rank = (MATRIX_DIM + nprocs - 1) / nprocs;
+
+    int rows = (rank == nprocs - 1)? MATRIX_DIM - (rank * rows_per_rank): rows_per_rank;
+
+
     if (rank == 0)
     {
         // [fila1, fila2. fila3, ..., fila25]
@@ -99,16 +106,21 @@ int main(int argc, char **argv)
         x = Ab[0 25 50... 600]
         */
 
-        int rows_per_rank = MATRIX_DIM / nprocs; // 5
         fmt::println("MATRIZ_DIM:{},nprocs={},rows_per_rank:{}", MATRIX_DIM, nprocs, rows_per_rank);
 
         // Enviar la matriz A
         const double* buffer = A.data();
 
+        int offset = rows_per_rank;
+
         // Enviar los bloques de A y el vector b a los procesos 1..nprocs-1
         for (int i = 1; i < nprocs; i++)
         {
-            std::vector<int> data = {MATRIX_DIM, rows_per_rank};
+
+            int rows = (i == nprocs - 1)? MATRIX_DIM - (i * rows_per_rank): rows_per_rank;
+            
+
+            std::vector<int> data = {MATRIX_DIM, rows};
 
             // 1. Enviar metadatos: [MATRIX_DIM, rows_per_rank]
             MPI_Send(
@@ -122,8 +134,8 @@ int main(int argc, char **argv)
 
             // 2. Enviar bloque de filas de la matriz A
             MPI_Send(
-                &buffer[i * rows_per_rank * MATRIX_DIM], // buffer
-                rows_per_rank * MATRIX_DIM,              // Cuantos elementos enviar
+                &buffer[offset * MATRIX_DIM], // buffer
+                rows * MATRIX_DIM,              // Cuantos elementos enviar
                 MPI_DOUBLE,                              // Tipo de dato
                 i,                                       // rank del proceso destino
                 0,                                       // tag
@@ -139,9 +151,15 @@ int main(int argc, char **argv)
                 0,             // tag
                 MPI_COMM_WORLD // Grupo
             );
+
+            offset += rows;
         }
+
+
         // Rank 0 calcula sus propias primeras 'rows_per_rank' filas directo en x
-        multiplicar_matriz_vector(A, b, x, rows_per_rank, MATRIX_DIM);
+        multiplicar_matriz_vector(A, b, x, rows, MATRIX_DIM);
+
+        offset = rows_per_rank; // Reiniciar posición para recibir x
 
         //Recibir los resultados parciales de los otros procesos
         for (int i = 1; i < nprocs; i++)
@@ -154,16 +172,18 @@ int main(int argc, char **argv)
             R3: [..................................................x15,x16,x17,x18,x19]
 
             */
-           int delta=i*rows_per_rank;
+           int rows = (i == nprocs - 1)? MATRIX_DIM - (i * rows_per_rank): rows_per_rank;
             MPI_Recv(
-                &x[delta],        // buffer
-                rows_per_rank,    // Cuantos elementos recibir
+                &x[offset],        // buffer
+                rows,    // Cuantos elementos recibir
                 MPI_DOUBLE,       // Tipo de dato
                 i,                // rank del proceso origen
                 MPI_ANY_TAG,      // tag
                 MPI_COMM_WORLD,   // Grupo
                 MPI_STATUS_IGNORE // Estatus ya que me van enviar 100 datos
             );
+
+            offset += rows;
         }
 
         fmt::println("x = Ab:");
@@ -200,7 +220,7 @@ int main(int argc, char **argv)
         );
 
         
-        if(rank==1){
+        if(rank==3){
                     fmt::println("Rank {} recibio la matriz A_local:",rank);
                     imprimir_matriz(A_local,rows_per_rank,matrix_dim);
                 }
